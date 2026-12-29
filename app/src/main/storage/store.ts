@@ -1,4 +1,6 @@
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { REVOKE_FILE, TOKEN_FILE } from '../gmail/tokens';
 import { recordAudit } from './audit';
 import { deleteDatabaseFiles, openDatabase, type Db } from './database';
 import { deleteKey, loadOrCreateDatabaseKey, type KeyProtector } from './keys';
@@ -25,6 +27,7 @@ export async function openStore(dataDir: string, protector: KeyProtector, log: L
       if (db.open) db.close();
       deleteDatabaseFiles(databaseFile);
       deleteKey(keyFile);
+      for (const name of [TOKEN_FILE, REVOKE_FILE]) rmSync(join(dataDir, name), { force: true });
       // The audit table is gone with the database, so the deletion is recorded in the log.
       log('info', 'data_deleted');
     },

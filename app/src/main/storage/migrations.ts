@@ -95,4 +95,5 @@ export const migrations: readonly string[] = [
     BEGIN SELECT RAISE(ABORT, 'audit trail is append-only'); END;
   CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
   `,
+  'ALTER TABLE accounts ADD COLUMN last_refresh_at INTEGER;',
 ];

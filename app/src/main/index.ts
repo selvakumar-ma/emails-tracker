@@ -2,12 +2,17 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'elect
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { channels } from '../shared/api';
+import { createAccountService, type AccountService } from './gmail/account';
+import { loadOAuthConfig } from './gmail/config';
+import { createGoogleGateway } from './gmail/google';
+import { confirmAccount, confirmDisconnect } from './gmail/ipc';
+import { createTokenStore } from './gmail/tokens';
 import { osKeyProtector } from './protector';
 import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from './security';
 import { StorageError } from './storage/keys';
-import { createLogger } from './storage/logger';
+import { createLogger, type Logger } from './storage/logger';
 import { purgeExpired } from './storage/retention';
-import { openStore } from './storage/store';
+import { openStore, type Store } from './storage/store';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const pagePath = join(__dirname, '../renderer/index.html');
@@ -38,10 +43,43 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-ipcMain.handle(channels.appVersion, (event) => {
-  if (!isTrustedSender(event.senderFrame?.url ?? '', appUrl)) throw new Error('Untrusted sender');
-  return app.getVersion();
-});
+/** Every handler takes no input from the interface and answers only the app's own page. */
+function handle(channel: string, work: () => unknown): void {
+  ipcMain.handle(channel, (event) => {
+    if (!isTrustedSender(event.senderFrame?.url ?? '', appUrl)) throw new Error('Untrusted sender');
+    return work();
+  });
+}
+
+handle(channels.appVersion, () => app.getVersion());
+
+function startGmail(store: Store, log: Logger): void {
+  const config = loadOAuthConfig([
+    join(app.getPath('userData'), 'oauth.env'),
+    ...(app.isPackaged ? [] : [join(app.getAppPath(), '.env')]),
+  ]);
+  const service: AccountService = createAccountService({
+    db: store.db,
+    tokens: createTokenStore(join(app.getPath('userData'), 'data'), osKeyProtector),
+    log,
+    // The sign-in address is built by the Google library, never taken from the interface or an email.
+    google: config && createGoogleGateway(config, (url) => shell.openExternal(url)),
+    confirmAccount,
+  });
+  handle(channels.gmailStatus, () => service.status());
+  handle(channels.gmailConnect, () => service.connect());
+  handle(channels.gmailDisconnect, () => confirmDisconnect(service));
+  const check = (): void => {
+    service.check().catch(() => {
+      log('error', 'check_failed');
+    });
+  };
+  check();
+  const timer = setInterval(check, 3_600_000);
+  app.on('will-quit', () => {
+    clearInterval(timer);
+  });
+}
 
 /** Opens the encrypted store, or explains why the app cannot run. Never falls back to plain storage. */
 async function startStorage(): Promise<boolean> {
@@ -62,6 +100,7 @@ async function startStorage(): Promise<boolean> {
       clearInterval(timer);
       store.close();
     });
+    startGmail(store, log);
     return true;
   } catch (error) {
     const code = error instanceof StorageError ? error.code : 'unknown';

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GmailPanel } from './GmailPanel';
 
 export function App() {
   const [version, setVersion] = useState<string>();
@@ -13,7 +14,7 @@ export function App() {
   return (
     <main>
       <h1>Gmail Office Assistant</h1>
-      <p>Gmail is not connected yet.</p>
+      <GmailPanel />
       <p role="status">{failed ? 'Could not read the app version.' : version ? `Version ${version}` : 'Loading…'}</p>
     </main>
   );

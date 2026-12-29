@@ -11,6 +11,7 @@ test('window opens with an isolated interface and encrypted storage', async () =
     const page = await app.firstWindow();
     await expect(page.getByRole('heading', { name: 'Gmail Office Assistant' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Version 0.1.0');
+    await expect(page.getByRole('heading', { name: 'Gmail', exact: true })).toBeVisible();
     expect(await page.evaluate(() => [typeof window.require, typeof window.process])).toEqual([
       'undefined',
       'undefined',
