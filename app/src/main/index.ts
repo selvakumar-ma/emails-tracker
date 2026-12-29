@@ -1,8 +1,13 @@
-import { app, BrowserWindow, ipcMain, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { channels } from '../shared/api';
+import { osKeyProtector } from './protector';
 import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from './security';
+import { StorageError } from './storage/keys';
+import { createLogger } from './storage/logger';
+import { purgeExpired } from './storage/retention';
+import { openStore } from './storage/store';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const pagePath = join(__dirname, '../renderer/index.html');
@@ -38,8 +43,44 @@ ipcMain.handle(channels.appVersion, (event) => {
   return app.getVersion();
 });
 
+/** Opens the encrypted store, or explains why the app cannot run. Never falls back to plain storage. */
+async function startStorage(): Promise<boolean> {
+  const dataDir = app.getPath('userData');
+  const log = createLogger(join(dataDir, 'logs'));
+  try {
+    const store = await openStore(join(dataDir, 'data'), osKeyProtector, log);
+    const purge = (): void => {
+      try {
+        purgeExpired(store.db);
+      } catch {
+        log('error', 'purge_failed');
+      }
+    };
+    purge();
+    const timer = setInterval(purge, 86_400_000);
+    app.on('will-quit', () => {
+      clearInterval(timer);
+      store.close();
+    });
+    return true;
+  } catch (error) {
+    const code = error instanceof StorageError ? error.code : 'unknown';
+    log('error', 'storage_failed', { code });
+    dialog.showErrorBox(
+      'Storage error',
+      `The assistant cannot open its encrypted data (${code}). Nothing was changed. ` +
+        'Sign in to the same Windows account that created the data, then start the app again.',
+    );
+    return false;
+  }
+}
+
 async function start(): Promise<void> {
   await app.whenReady();
+  if (!(await startStorage())) {
+    app.exit(1);
+    return;
+  }
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, done) => {
     done(false);
   });
