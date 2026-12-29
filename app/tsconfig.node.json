@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"] },
+  "include": ["src/main", "src/preload", "src/shared", "src/renderer/env.d.ts", "tests", "*.config.ts", "*.config.mts"]
+}
