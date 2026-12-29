@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session, shell } from 'electron';
+import { statfsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { channels } from '../shared/api';
@@ -13,6 +14,8 @@ import { StorageError } from './storage/keys';
 import { createLogger, type Logger } from './storage/logger';
 import { purgeExpired } from './storage/retention';
 import { openStore, type Store } from './storage/store';
+import { authorizedGet, createGmailClient, type GmailClient } from './sync/gmailApi';
+import { createSyncService } from './sync/service';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const pagePath = join(__dirname, '../renderer/index.html');
@@ -58,16 +61,41 @@ function startGmail(store: Store, log: Logger): void {
     join(app.getPath('userData'), 'oauth.env'),
     ...(app.isPackaged ? [] : [join(app.getAppPath(), '.env')]),
   ]);
+  const dataDir = join(app.getPath('userData'), 'data');
+  const tokens = createTokenStore(dataDir, osKeyProtector);
   const service: AccountService = createAccountService({
     db: store.db,
-    tokens: createTokenStore(join(app.getPath('userData'), 'data'), osKeyProtector),
+    tokens,
     log,
     // The sign-in address is built by the Google library, never taken from the interface or an email.
     google: config && createGoogleGateway(config, (url) => shell.openExternal(url)),
     confirmAccount,
   });
+  // Kept between runs so that the short-lived access token is reused.
+  let cached: { token: string; client: GmailClient } | undefined;
+  const sync = createSyncService({
+    db: store.db,
+    log,
+    client: async () => {
+      const token = await tokens.load();
+      if (!config || !token) return undefined;
+      if (cached?.token !== token) cached = { token, client: createGmailClient(authorizedGet(config, token)) };
+      return cached.client;
+    },
+    onAuthFailure: () => service.check(),
+    freeBytes: () => {
+      const disk = statfsSync(dataDir);
+      return disk.bavail * disk.bsize;
+    },
+  });
   handle(channels.gmailStatus, () => service.status());
-  handle(channels.gmailConnect, () => service.connect());
+  handle(channels.gmailConnect, async () => {
+    const result = await service.connect();
+    if (result === 'ok') void sync.run(true);
+    return result;
+  });
+  handle(channels.syncStatus, () => sync.status());
+  handle(channels.syncNow, () => sync.run(true));
   handle(channels.gmailDisconnect, () => confirmDisconnect(service));
   const check = (): void => {
     service.check().catch(() => {
@@ -76,8 +104,12 @@ function startGmail(store: Store, log: Logger): void {
   };
   check();
   const timer = setInterval(check, 3_600_000);
+  void sync.run();
+  const syncTimer = setInterval(() => void sync.run(), 60_000);
+  powerMonitor.on('resume', () => void sync.run(true));
   app.on('will-quit', () => {
     clearInterval(timer);
+    clearInterval(syncTimer);
   });
 }
 

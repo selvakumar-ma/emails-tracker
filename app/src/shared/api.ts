@@ -3,6 +3,8 @@ export const channels = {
   gmailStatus: 'gmail:status',
   gmailConnect: 'gmail:connect',
   gmailDisconnect: 'gmail:disconnect',
+  syncStatus: 'sync:status',
+  syncNow: 'sync:now',
 } as const;
 
 export type ConnectionState = 'not_configured' | 'disconnected' | 'connected' | 'needs_reauth' | 'scope_mismatch';
@@ -26,9 +28,21 @@ export type ActionResult =
   | 'api_disabled'
   | 'failed';
 
+export type SyncProblem = 'rate_limited' | 'unavailable' | 'failed';
+
+export interface SyncStatus {
+  running: boolean;
+  messages: number;
+  lastSyncAt?: number;
+  problem?: SyncProblem;
+  lowDisk: boolean;
+}
+
 export interface AssistantApi {
   appVersion: () => Promise<string>;
   gmailStatus: () => Promise<GmailStatus>;
   gmailConnect: () => Promise<ActionResult>;
   gmailDisconnect: () => Promise<ActionResult>;
+  syncStatus: () => Promise<SyncStatus>;
+  syncNow: () => Promise<void>;
 }

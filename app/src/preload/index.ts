@@ -8,6 +8,8 @@ const api: AssistantApi = {
   gmailStatus: () => invoke(channels.gmailStatus),
   gmailConnect: () => invoke(channels.gmailConnect),
   gmailDisconnect: () => invoke(channels.gmailDisconnect),
+  syncStatus: () => invoke(channels.syncStatus),
+  syncNow: () => invoke(channels.syncNow),
 };
 
 contextBridge.exposeInMainWorld('assistant', api);
