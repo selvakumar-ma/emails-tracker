@@ -36,7 +36,7 @@ Phase 1 is complete. [DESIGN.md](DESIGN.md) was approved on 29 December 2026 and
 - No database key export.
 - Excerpts are checked while the body is in memory; sender history replaces contacts; the model output adds `security_related`; rule order is in DESIGN.md section 6.
 
-**Phases 2 to 5 are complete** (app in `app/`, Node 26.15.1, pinned packages, encrypted storage). The delete-all button comes with the settings screen in Phase 7. **Still to do:** install Ollama before Phase 6.
+**Phases 2 to 5 are complete** (app in `app/`, Node 26.15.1, pinned packages, encrypted storage). The delete-all button comes with the settings screen in Phase 7. Phase 6 (local ranking with Ollama, default model granite4.2:3b) is built and committed. **Still to do:** measure its accuracy on labelled mail.
 
 ## 3. Build phases
 

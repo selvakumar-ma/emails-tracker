@@ -2,7 +2,11 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session, shell
 import { statfsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { z } from 'zod';
 import { channels } from '../shared/api';
+import { evaluate, saveLabel } from './classify/evaluation';
+import { createOllama, isExposedToNetwork } from './classify/ollama';
+import { createClassifyService } from './classify/service';
 import { createAccountService, type AccountService } from './gmail/account';
 import { loadOAuthConfig } from './gmail/config';
 import { createGoogleGateway } from './gmail/google';
@@ -46,11 +50,11 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
-/** Every handler takes no input from the interface and answers only the app's own page. */
-function handle(channel: string, work: () => unknown): void {
-  ipcMain.handle(channel, (event) => {
+/** Every handler answers only the app's own page, and must validate any input it takes. */
+function handle(channel: string, work: (...input: unknown[]) => unknown): void {
+  ipcMain.handle(channel, (event, ...input: unknown[]) => {
     if (!isTrustedSender(event.senderFrame?.url ?? '', appUrl)) throw new Error('Untrusted sender');
-    return work();
+    return work(...input);
   });
 }
 
@@ -73,15 +77,16 @@ function startGmail(store: Store, log: Logger): void {
   });
   // Kept between runs so that the short-lived access token is reused.
   let cached: { token: string; client: GmailClient } | undefined;
+  const gmailClient = async (): Promise<GmailClient | undefined> => {
+    const token = await tokens.load();
+    if (!config || !token) return undefined;
+    if (cached?.token !== token) cached = { token, client: createGmailClient(authorizedGet(config, token)) };
+    return cached.client;
+  };
   const sync = createSyncService({
     db: store.db,
     log,
-    client: async () => {
-      const token = await tokens.load();
-      if (!config || !token) return undefined;
-      if (cached?.token !== token) cached = { token, client: createGmailClient(authorizedGet(config, token)) };
-      return cached.client;
-    },
+    client: gmailClient,
     onAuthFailure: () => service.check(),
     freeBytes: () => {
       const disk = statfsSync(dataDir);
@@ -96,6 +101,35 @@ function startGmail(store: Store, log: Logger): void {
   });
   handle(channels.syncStatus, () => sync.status());
   handle(channels.syncNow, () => sync.run(true));
+
+  const classifier = createClassifyService({
+    db: store.db,
+    log,
+    provider: createOllama(),
+    client: gmailClient,
+    isExposed: isExposedToNetwork,
+  });
+  handle(channels.classifyStatus, () => classifier.status());
+  handle(channels.classifyModel, (name) => {
+    classifier.setModel(z.string().max(100).parse(name));
+    void classifier.run();
+  });
+  handle(channels.classifyRanked, () => classifier.ranked());
+  handle(channels.labelNext, () => classifier.labelCandidate());
+  handle(channels.labelSave, (messageId, level) => {
+    saveLabel(
+      store.db,
+      z.string().regex(/^[\w-]{1,64}$/).parse(messageId),
+      z.enum(['critical', 'high', 'normal', 'low']).parse(level),
+    );
+  });
+  handle(channels.labelResults, () => evaluate(store.db));
+  void classifier.run();
+  const classifyTimer = setInterval(() => void classifier.run(), 60_000);
+  app.on('will-quit', () => {
+    classifier.stop();
+    clearInterval(classifyTimer);
+  });
   handle(channels.gmailDisconnect, () => confirmDisconnect(service));
   const check = (): void => {
     service.check().catch(() => {

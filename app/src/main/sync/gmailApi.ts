@@ -53,6 +53,26 @@ const messageSchema = z.object({
     .default({ headers: [] }),
 });
 
+export interface MessagePart {
+  mimeType?: string | undefined;
+  filename?: string | undefined;
+  headers?: { name: string; value: string }[] | undefined;
+  body?: { data?: string | undefined } | undefined;
+  parts?: MessagePart[] | undefined;
+}
+const part: z.ZodType<MessagePart> = z.lazy(() =>
+  z.object({
+    mimeType: z.string().optional(),
+    filename: z.string().optional(),
+    headers: z.array(z.object({ name: z.string(), value: z.string() })).optional(),
+    body: z.object({ data: z.string().optional() }).optional(),
+    parts: z.array(part).optional(),
+  }),
+);
+const fullSchema = z.object({ id, payload: part });
+const searchSchema = z.object({ messages: z.array(z.object({ id })).default([]) });
+
+export type FullMessage = z.infer<typeof fullSchema>;
 export type MessageMetadata = z.infer<typeof messageSchema>;
 export type HistoryPage = z.infer<typeof historySchema>;
 
@@ -61,6 +81,9 @@ export interface GmailClient {
   listMessageIds: (afterMs: number, pageToken?: string) => Promise<{ ids: string[]; nextPageToken?: string | undefined }>;
   history: (startHistoryId: string, pageToken?: string) => Promise<HistoryPage>;
   metadata: (messageId: string) => Promise<MessageMetadata>;
+  fullMessage: (messageId: string) => Promise<FullMessage>;
+  /** Whether the user has ever sent mail to this address. */
+  hasSentTo: (address: string) => Promise<boolean>;
 }
 
 /** Sends one authorised GET request and returns the parsed JSON body. */
@@ -122,6 +145,22 @@ export function createGmailClient(
   };
 
   return {
+    fullMessage(messageId) {
+      return call(fullSchema, COST.get, url(`messages/${encodeURIComponent(messageId)}`, [['format', 'full']]));
+    },
+    async hasSentTo(address) {
+      // Anything unusual is not placed in a search query.
+      if (!/^[\w.+-]+@[\w.-]+$/.test(address)) return false;
+      const found = await call(
+        searchSchema,
+        COST.list,
+        url('messages', [
+          ['q', `in:sent to:${address}`],
+          ['maxResults', '1'],
+        ]),
+      );
+      return found.messages.length > 0;
+    },
     async currentHistoryId() {
       return (await call(profileSchema, COST.profile, url('profile'))).historyId;
     },

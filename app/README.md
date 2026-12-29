@@ -21,3 +21,17 @@ Sign in to the Google Cloud console with the Gmail account you want to monitor.
 5. Run `npm run dev` and choose **Connect Gmail**.
 
 Do not share the `.env` file or paste its contents into a chat.
+
+## Local model (once)
+
+Ranking needs [Ollama](https://ollama.com) running on this PC and at least one small model:
+
+```
+ollama pull <model name>
+```
+
+Pick the model under **Ranking** in the app. Email text is sent only to Ollama on `127.0.0.1`. Leave Ollama's
+network access turned off; it has no password.
+
+To measure accuracy, open **Check the model's accuracy**, label about 100 messages, then switch models. Each model
+ranks the labelled mail again and the results are shown side by side.

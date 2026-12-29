@@ -86,6 +86,8 @@ Email content goes from Google to this PC and nowhere else. The app's only outbo
 
 ## 6. Order of ranking rules
 
+Added in Phase 6, approved by the owner: mail in Gmail's Promotions or Social category is ranked Low without the model. It does not apply to mail marked Important or starred, or whose subject reads like security or payment mail.
+
 1. Model result, checked against the schema. Invalid twice means Uncertain.
 2. Low confidence means Uncertain.
 3. Built-in rules: automated mail without an action is never Critical; security mail from a sender you have no history with is never Low.

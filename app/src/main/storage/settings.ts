@@ -13,6 +13,7 @@ export const settingsSchema = z.strictObject({
   timeZone: z.string().max(64).default('Asia/Kolkata'),
   digestTime: time.default('08:00'),
   snippetLength: z.number().int().min(0).max(200).default(0),
+  model: z.string().max(100).default(''),
   retentionDays: z.number().int().min(1).max(365).default(90),
 });
 

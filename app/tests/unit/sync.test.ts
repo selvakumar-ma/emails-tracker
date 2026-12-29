@@ -68,6 +68,8 @@ function mailbox(messages: MessageMetadata[]) {
       const found = byId.get(id);
       return found ? Promise.resolve(found) : Promise.reject(new GmailApiError('not_found'));
     }),
+    fullMessage: vi.fn<GmailClient['fullMessage']>(),
+    hasSentTo: vi.fn<GmailClient['hasSentTo']>(),
     add: (m: MessageMetadata) => byId.set(m.id, m),
   };
 }
