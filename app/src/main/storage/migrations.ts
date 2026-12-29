@@ -96,4 +96,10 @@ export const migrations: readonly string[] = [
   CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
   `,
   'ALTER TABLE accounts ADD COLUMN last_refresh_at INTEGER;',
+  `
+  ALTER TABLE messages ADD COLUMN user_level TEXT CHECK (user_level IN ('critical','high','normal','low'));
+  ALTER TABLE messages ADD COLUMN handled_at INTEGER;
+  ALTER TABLE messages ADD COLUMN snoozed_until INTEGER;
+  ALTER TABLE alerts ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

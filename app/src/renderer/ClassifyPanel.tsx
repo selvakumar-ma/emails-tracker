@@ -5,7 +5,6 @@ import type {
   EvaluationResult,
   LabelCandidate,
   LabelLevel,
-  RankedMessage,
 } from '../shared/api';
 
 const problems: Record<ClassifyProblem, string> = {
@@ -19,18 +18,11 @@ const percent = (value: number | null): string => (value === null ? '–' : `${S
 
 export function ClassifyPanel() {
   const [status, setStatus] = useState<ClassifyStatus>();
-  const [ranked, setRanked] = useState<RankedMessage[]>([]);
 
   const refresh = useCallback(() => {
-    Promise.all([window.assistant.classifyStatus(), window.assistant.classifyRanked()]).then(
-      ([next, list]) => {
-        setStatus(next);
-        setRanked(list);
-      },
-      () => {
-        setStatus(undefined);
-      },
-    );
+    window.assistant.classifyStatus().then(setStatus, () => {
+      setStatus(undefined);
+    });
   }, []);
   useEffect(() => {
     refresh();
@@ -64,17 +56,6 @@ export function ClassifyPanel() {
       {status.exposed && (
         <p>Warning: Ollama can be reached from your network and has no password. Turn off network access in Ollama.</p>
       )}
-      <ul>
-        {ranked.map((message) => (
-          <li key={message.id}>
-            <strong>{message.level.toUpperCase()}</strong> {message.subject || '(no subject)'} — {message.sender}
-            <br />
-            {message.rationale}
-            {message.dueDate && ` Due ${message.dueDate}.`}
-            {message.deliverable && ` Prepare: ${message.deliverable} (${message.nextStep ?? ''}).`}
-          </li>
-        ))}
-      </ul>
       <Labelling />
     </section>
   );

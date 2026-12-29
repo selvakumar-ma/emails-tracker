@@ -14,6 +14,9 @@ export const settingsSchema = z.strictObject({
   digestTime: time.default('08:00'),
   snippetLength: z.number().int().min(0).max(200).default(0),
   model: z.string().max(100).default(''),
+  startAtLogin: z.boolean().default(false),
+  alertsSince: z.number().int().min(0).default(0),
+  lastDigestDay: z.string().max(10).default(''),
   retentionDays: z.number().int().min(1).max(365).default(90),
 });
 

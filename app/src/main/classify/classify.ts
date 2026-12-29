@@ -1,3 +1,4 @@
+import { applyEffect, senderEffect } from '../items/preferences';
 import type { Db } from '../storage/database';
 import { recordAudit } from '../storage/audit';
 import type { LocalModel, ModelProvider } from './ollama';
@@ -24,11 +25,11 @@ export interface Target extends PromptInput {
   gmailMessageId: string;
 }
 
-/** Stores Low for bulk mail. Its body is never fetched. */
+/** Stores Low for bulk mail, unless the user has a rule for the sender. Its body is never fetched. */
 export function classifyBulk(
   db: Db,
   model: LocalModel,
-  email: { id: number; gmailMessageId: string },
+  email: { id: number; gmailMessageId: string; sender: string },
   category: string,
   now = Date.now(),
 ): void {
@@ -36,8 +37,8 @@ export function classifyBulk(
     db.prepare(
       `INSERT INTO classifications (message_id, level, confidence, rationale, due_basis, action_requested,
          security_related, model_version, prompt_version, created_at)
-       VALUES (?, 'low', 'medium', ?, 'none', 0, 0, ?, ?, ?)`,
-    ).run(email.id, `Gmail filed this as ${category}. The model did not read it.`, model.version, PROMPT_VERSION, now);
+       VALUES (?, ?, 'medium', ?, 'none', 0, 0, ?, ?, ?)`,
+    ).run(email.id, applyEffect('low', senderEffect(db, email.sender)), `Gmail filed this as ${category}. The model did not read it.`, model.version, PROMPT_VERSION, now);
     recordAudit(
       db,
       {
@@ -91,7 +92,8 @@ export async function classifyMessage(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       email.id,
-      output ? decideLevel(output, { ...email, suspicious }) : 'uncertain',
+      // The user's own rule for the sender comes last.
+      applyEffect(output ? decideLevel(output, { ...email, suspicious }) : 'uncertain', senderEffect(db, email.sender)),
       output?.confidence ?? 'low',
       output ? clip(output.rationale, 280) : 'The model gave no valid answer. Please review this one yourself.',
       evidence,
@@ -104,7 +106,13 @@ export async function classifyMessage(
       now,
     );
     db.prepare('DELETE FROM preparation_items WHERE message_id = ? AND user_confirmed IS NULL').run(email.id);
-    if (output && deliverable && cited) {
+    const rejected = db
+      .prepare(
+        `SELECT 1 FROM preparation_items p JOIN messages m ON m.id = p.message_id
+         WHERE p.user_confirmed = 0 AND m.sender = ? AND p.deliverable_type = ?`,
+      )
+      .get(email.sender, deliverable ?? '');
+    if (output && deliverable && cited && !rejected) {
       db.prepare(
         `INSERT INTO preparation_items (message_id, deliverable_type, summary, excerpt, next_step, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
@@ -117,7 +125,7 @@ export async function classifyMessage(
         now,
       );
     } else if (deliverable) {
-      audit('preparation_dropped', 'excerpt_not_found');
+      audit('preparation_dropped', cited ? 'rejected_before' : 'excerpt_not_found');
     }
     audit('classified', output ? undefined : 'invalid_output');
     if (suspicious) audit('suspicious_content');

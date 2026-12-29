@@ -12,6 +12,18 @@ test('window opens with an isolated interface and encrypted storage', async () =
     await expect(page.getByRole('heading', { name: 'Gmail Office Assistant' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Version 0.1.0');
     await expect(page.getByRole('heading', { name: 'Gmail', exact: true })).toBeVisible();
+    // Every screen opens without an error, and settings can be saved through the real IPC path.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await expect(page.getByRole('heading', { name: 'Sender rules' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    for (const name of ['Today', 'Mail', 'Preparation']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     expect(await page.evaluate(() => [typeof window.require, typeof window.process])).toEqual([
       'undefined',
       'undefined',

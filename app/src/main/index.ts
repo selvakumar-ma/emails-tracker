@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { channels } from '../shared/api';
+import { createAlertService } from './alerts/service';
 import { evaluate, saveLabel } from './classify/evaluation';
 import { createOllama, isExposedToNetwork } from './classify/ollama';
 import { createClassifyService } from './classify/service';
+import { createTray, setStartAtLogin, showNotice } from './companion';
+import { registerFeatures } from './features';
 import { createAccountService, type AccountService } from './gmail/account';
 import { loadOAuthConfig } from './gmail/config';
 import { createGoogleGateway } from './gmail/google';
@@ -17,6 +20,7 @@ import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from './s
 import { StorageError } from './storage/keys';
 import { createLogger, type Logger } from './storage/logger';
 import { purgeExpired } from './storage/retention';
+import { readSettings } from './storage/settings';
 import { openStore, type Store } from './storage/store';
 import { authorizedGet, createGmailClient, type GmailClient } from './sync/gmailApi';
 import { createSyncService } from './sync/service';
@@ -25,7 +29,11 @@ const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
 const pagePath = join(__dirname, '../renderer/index.html');
 const appUrl = devUrl ? new URL(devUrl).href : pathToFileURL(pagePath).href;
 
-async function createWindow(): Promise<void> {
+let mainWindow: BrowserWindow | undefined;
+let tray: Electron.Tray | undefined;
+let quitting = false;
+
+async function createWindow(visible: boolean): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     width: 1100,
     height: 750,
@@ -33,11 +41,30 @@ async function createWindow(): Promise<void> {
     show: false,
     webPreferences: secureWebPreferences(join(__dirname, '../preload/index.js'), app.isPackaged),
   });
-  window.once('ready-to-show', () => {
-    window.show();
+  mainWindow = window;
+  if (visible) {
+    window.once('ready-to-show', () => {
+      window.show();
+    });
+  }
+  // Closing only hides the window, so that checks and alerts carry on from the tray.
+  window.on('close', (event) => {
+    if (quitting || !tray) return;
+    event.preventDefault();
+    window.hide();
   });
   if (devUrl) await window.loadURL(devUrl);
   else await window.loadFile(pagePath);
+  return window;
+}
+
+/** Brings the window forward, optionally on one message. */
+async function openWindow(itemId?: string): Promise<void> {
+  const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : await createWindow(false);
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  if (itemId) window.webContents.send(channels.itemShow, itemId);
 }
 
 app.on('web-contents-created', (_event, contents) => {
@@ -114,7 +141,6 @@ function startGmail(store: Store, log: Logger): void {
     classifier.setModel(z.string().max(100).parse(name));
     void classifier.run();
   });
-  handle(channels.classifyRanked, () => classifier.ranked());
   handle(channels.labelNext, () => classifier.labelCandidate());
   handle(channels.labelSave, (messageId, level) => {
     saveLabel(
@@ -130,6 +156,29 @@ function startGmail(store: Store, log: Logger): void {
     classifier.stop();
     clearInterval(classifyTimer);
   });
+
+  const alerts = createAlertService({
+    db: store.db,
+    log,
+    show: (notice) => showNotice(notice, (itemId) => void openWindow(itemId)),
+  });
+  void alerts.run();
+  const alertTimer = setInterval(() => void alerts.run(), 15_000);
+  app.on('will-quit', () => {
+    clearInterval(alertTimer);
+  });
+  registerFeatures({
+    handle,
+    store,
+    account: service,
+    tokens,
+    stopWork: () => {
+      classifier.stop();
+      clearInterval(alertTimer);
+    },
+    alertsFailed: alerts.failed,
+  });
+  setStartAtLogin(readSettings(store.db).startAtLogin);
   handle(channels.gmailDisconnect, () => confirmDisconnect(service));
   const check = (): void => {
     service.check().catch(() => {
@@ -191,14 +240,21 @@ async function start(): Promise<void> {
   });
   session.defaultSession.setPermissionCheckHandler(() => false);
   if (app.isPackaged) Menu.setApplicationMenu(null);
-  await createWindow();
+  tray = createTray(() => void openWindow());
+  // Started at login, the app stays in the tray.
+  await createWindow(!process.argv.includes('--hidden'));
 }
+
+// Windows needs this to show notifications under the app's name.
+// A development run has no Start menu entry, so it must use the program path instead.
+app.setAppUserModelId(app.isPackaged ? 'local.gmail-office-assistant' : process.execPath);
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (window?.isMinimized()) window.restore();
-    window?.focus();
+    void openWindow();
+  });
+  app.on('before-quit', () => {
+    quitting = true;
   });
   app.on('window-all-closed', () => {
     app.quit();

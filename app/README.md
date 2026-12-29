@@ -35,3 +35,9 @@ network access turned off; it has no password.
 
 To measure accuracy, open **Check the model's accuracy**, label about 100 messages, then switch models. Each model
 ranks the labelled mail again and the results are shown side by side.
+
+## Alerts and the tray
+
+Closing the window leaves the assistant running in the system tray, so checks and alerts continue. Quit from the tray
+icon to stop it. Alerts are only for Critical and High mail that arrives after alerts first start, and they wait out
+quiet hours. Starting with Windows works only in the installed app.

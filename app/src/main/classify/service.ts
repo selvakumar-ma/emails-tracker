@@ -1,4 +1,4 @@
-import type { ClassifyProblem, ClassifyStatus, LabelCandidate, RankedMessage } from '../../shared/api';
+import type { ClassifyProblem, ClassifyStatus, LabelCandidate } from '../../shared/api';
 import type { Db } from '../storage/database';
 import type { Logger } from '../storage/logger';
 import { readSettings, writeSettings } from '../storage/settings';
@@ -163,21 +163,6 @@ export function createClassifyService(deps: ClassifyDeps) {
         ...(problem ? { problem } : {}),
         exposed,
       };
-    },
-    /** Most urgent first, using the latest result for each message. */
-    ranked(limit = 30): RankedMessage[] {
-      return db
-        .prepare(
-          `SELECT m.gmail_message_id AS id, m.sender, m.subject, c.level, c.rationale, c.due_date AS dueDate,
-             p.deliverable_type AS deliverable, p.next_step AS nextStep
-           FROM messages m
-           JOIN classifications c ON c.id = (SELECT max(id) FROM classifications WHERE message_id = m.id)
-           LEFT JOIN preparation_items p ON p.message_id = m.id
-           ORDER BY CASE c.level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'uncertain' THEN 2
-             WHEN 'normal' THEN 3 ELSE 4 END, m.received_at DESC
-           LIMIT ?`,
-        )
-        .all(limit) as RankedMessage[];
     },
     /** A message still without a label, in no particular order, and without the model's answer. */
     labelCandidate(): LabelCandidate {

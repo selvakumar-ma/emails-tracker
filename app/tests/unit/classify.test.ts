@@ -8,6 +8,7 @@ import { createOllama, isLocalModel, type ModelProvider } from '../../src/main/c
 import { appearsIn, bulkCategory, decideLevel, validDate } from '../../src/main/classify/rules';
 import type { ModelOutput } from '../../src/main/classify/schema';
 import { createClassifyService } from '../../src/main/classify/service';
+import { listItems } from '../../src/main/items/items';
 import type { KeyProtector } from '../../src/main/storage/keys';
 import { openStore, type Store } from '../../src/main/storage/store';
 import { GmailApiError, type FullMessage, type GmailClient } from '../../src/main/sync/gmailApi';
@@ -170,7 +171,7 @@ describe('ranking', () => {
     expect(client.hasSentTo).toHaveBeenCalledWith('boss@example.com');
     expect(JSON.stringify(store.db.prepare('SELECT * FROM classifications').all())).not.toContain('Thanks.');
     expect(service.status()).toMatchObject({ waiting: 0, model: 'small' });
-    expect(service.ranked()).toHaveLength(1);
+    expect(listItems(store.db)).toHaveLength(1);
   });
 
   it('retries an invalid answer once, stores Uncertain and carries on', async () => {
