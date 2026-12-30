@@ -130,6 +130,23 @@ describe('email content', () => {
     expect(htmlToText('<style>p{}</style><p>Pay &amp; go</p><script>x()</script>').trim()).toBe('Pay & go');
   });
 
+  it('stays fast on input built to stall it', () => {
+    const start = performance.now();
+    for (const piece of ['<br ', '<style>', '<', '<a ', '- ', ' ', '&am', '>']) {
+      const hostile = piece.repeat(200_000 / piece.length);
+      trimBody(htmlToText(hostile));
+      trimBody(hostile);
+    }
+    readContent({ id: 'a', payload: { headers: [{ name: 'From', value: 'noreply '.repeat(25_000) }] } }, 'me@gmail.com');
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  it('copes with unclosed and hidden elements', () => {
+    expect(htmlToText('<head><title>x</title><body><p>Hello</p>').trim()).toBe('Hello');
+    expect(htmlToText('1 < 2 and <b>bold</b>').replace(/ +/g, ' ').trim()).toBe('1 < 2 and bold');
+    expect(htmlToText('Hi<STYLE>p{}').trim()).toBe('Hi');
+  });
+
   it('finds the recipient role, automated senders and attachment names', () => {
     const message: FullMessage = {
       id: 'a',

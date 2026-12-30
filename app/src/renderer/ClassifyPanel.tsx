@@ -34,8 +34,8 @@ export function ClassifyPanel() {
 
   if (!status) return null;
   return (
-    <section aria-labelledby="rank-heading">
-      <h2 id="rank-heading">Ranking</h2>
+    <section className="card" aria-labelledby="rank-heading">
+      <h3 id="rank-heading">Ranking</h3>
       {status.models.length > 0 && (
         <label>
           Model{' '}
@@ -52,9 +52,9 @@ export function ClassifyPanel() {
       <p>
         {status.waiting} waiting. {status.running && status.waiting > 0 ? 'Ranking…' : ''}
       </p>
-      {status.problem && <p>{problems[status.problem]}</p>}
+      {status.problem && <p className="banner">{problems[status.problem]}</p>}
       {status.exposed && (
-        <p>Warning: Ollama can be reached from your network and has no password. Turn off network access in Ollama.</p>
+        <p className="banner">Warning: Ollama can be reached from your network and has no password. Turn off network access in Ollama.</p>
       )}
       <Labelling />
     </section>
@@ -80,6 +80,7 @@ function Labelling() {
       <summary>Check the model’s accuracy</summary>
       <p>Choose the level you would give. The model’s answer is hidden so it does not sway you.</p>
       <p>{candidate?.labelled ?? 0} labelled. Aim for 100.</p>
+      <progress max={100} value={candidate?.labelled ?? 0} aria-label="Labelled messages" />
       {message && (
         <>
           <p>

@@ -1,7 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session, shell } from 'electron';
-import { statfsSync } from 'node:fs';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, session, shell } from 'electron';
+import { readFileSync, statfsSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { channels } from '../shared/api';
 import { createAlertService } from './alerts/service';
@@ -15,8 +14,9 @@ import { loadOAuthConfig } from './gmail/config';
 import { createGoogleGateway } from './gmail/google';
 import { confirmAccount, confirmDisconnect } from './gmail/ipc';
 import { createTokenStore } from './gmail/tokens';
+import { pageFile, PAGE_SCHEME, PAGE_URL } from './page';
 import { osKeyProtector } from './protector';
-import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from './security';
+import { hasDebugSwitch, isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from './security';
 import { StorageError } from './storage/keys';
 import { createLogger, type Logger } from './storage/logger';
 import { purgeExpired } from './storage/retention';
@@ -26,8 +26,25 @@ import { authorizedGet, createGmailClient, type GmailClient } from './sync/gmail
 import { createSyncService } from './sync/service';
 
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
-const pagePath = join(__dirname, '../renderer/index.html');
-const appUrl = devUrl ? new URL(devUrl).href : pathToFileURL(pagePath).href;
+const pageRoot = join(__dirname, '../renderer');
+const appUrl = devUrl ? new URL(devUrl).href : PAGE_URL;
+
+// Must be declared before the app is ready.
+protocol.registerSchemesAsPrivileged([{ scheme: PAGE_SCHEME, privileges: { standard: true, secure: true } }]);
+
+function servePage(): void {
+  protocol.handle(PAGE_SCHEME, (request) => {
+    const file = pageFile(pageRoot, request.url);
+    if (!file) return new Response(null, { status: 404 });
+    try {
+      return new Response(readFileSync(file.path), {
+        headers: { 'Content-Type': file.type, 'X-Content-Type-Options': 'nosniff' },
+      });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  });
+}
 
 let mainWindow: BrowserWindow | undefined;
 let tray: Electron.Tray | undefined;
@@ -53,8 +70,7 @@ async function createWindow(visible: boolean): Promise<BrowserWindow> {
     event.preventDefault();
     window.hide();
   });
-  if (devUrl) await window.loadURL(devUrl);
-  else await window.loadFile(pagePath);
+  await window.loadURL(appUrl);
   return window;
 }
 
@@ -85,9 +101,12 @@ function handle(channel: string, work: (...input: unknown[]) => unknown): void {
   });
 }
 
-handle(channels.appVersion, () => app.getVersion());
-
 function startGmail(store: Store, log: Logger): void {
+  // The interface asks for the version once it is running, so the log shows whether it loaded.
+  handle(channels.appVersion, () => {
+    log('info', 'interface_ready');
+    return app.getVersion();
+  });
   const config = loadOAuthConfig([
     join(app.getPath('userData'), 'oauth.env'),
     ...(app.isPackaged ? [] : [join(app.getAppPath(), '.env')]),
@@ -231,6 +250,7 @@ async function startStorage(): Promise<boolean> {
 
 async function start(): Promise<void> {
   await app.whenReady();
+  servePage();
   if (!(await startStorage())) {
     app.exit(1);
     return;
@@ -249,7 +269,9 @@ async function start(): Promise<void> {
 // A development run has no Start menu entry, so it must use the program path instead.
 app.setAppUserModelId(app.isPackaged ? 'local.gmail-office-assistant' : process.execPath);
 
-if (app.requestSingleInstanceLock()) {
+if (app.isPackaged && hasDebugSwitch(process.argv, (name) => app.commandLine.hasSwitch(name))) {
+  app.exit(1);
+} else if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     void openWindow();
   });
@@ -264,5 +286,6 @@ if (app.requestSingleInstanceLock()) {
     app.exit(1);
   });
 } else {
-  app.quit();
+  // Leave at once: a second copy that starts up further complains that it cannot use the cache.
+  app.exit(0);
 }

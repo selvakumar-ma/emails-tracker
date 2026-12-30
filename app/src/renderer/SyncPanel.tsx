@@ -25,8 +25,8 @@ export function SyncPanel() {
 
   if (!status) return null;
   return (
-    <section aria-labelledby="sync-heading">
-      <h2 id="sync-heading">Mail</h2>
+    <section className="card" aria-labelledby="sync-heading">
+      <h3 id="sync-heading">Mail</h3>
       <p>
         {status.messages} messages stored.{' '}
         {status.lastSyncAt === undefined
@@ -36,8 +36,8 @@ export function SyncPanel() {
       <button type="button" disabled={status.running} onClick={() => void window.assistant.syncNow().then(refresh)}>
         {status.running ? 'Checking…' : 'Check now'}
       </button>
-      {status.problem && <p>{problems[status.problem]}</p>}
-      {status.lowDisk && <p>This disk has less than 1 GB free. Free some space so that mail can be saved.</p>}
+      {status.problem && <p className="banner">{problems[status.problem]}</p>}
+      {status.lowDisk && <p className="banner">This disk has less than 1 GB free. Free some space so that mail can be saved.</p>}
     </section>
   );
 }

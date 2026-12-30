@@ -18,6 +18,8 @@ export const channels = {
   settingsGet: 'settings:get',
   settingsSave: 'settings:save',
   dataDelete: 'data:delete',
+  backupSave: 'backup:save',
+  backupRestore: 'backup:restore',
   labelNext: 'label:next',
   labelSave: 'label:save',
   labelResults: 'label:results',
@@ -182,6 +184,9 @@ export interface AssistantApi {
   settingsGet: () => Promise<SettingsView>;
   settingsSave: (values: Preferences) => Promise<boolean>;
   dataDelete: () => Promise<void>;
+  /** Both return a message for the user, or nothing if cancelled. */
+  backupSave: () => Promise<string>;
+  backupRestore: () => Promise<string>;
   labelNext: () => Promise<LabelCandidate>;
   labelSave: (messageId: string, level: LabelLevel) => Promise<void>;
   labelResults: () => Promise<EvaluationResult[]>;

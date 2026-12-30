@@ -1,0 +1,28 @@
+# Windows installer. Fuses switch off ways of running other code inside the packaged app.
+appId: local.gmail-office-assistant
+productName: Gmail Office Assistant
+directories:
+  output: release
+npmRebuild: false # the database module ships ready-built binaries
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!**/*.{md,ts,tsx,cts,mts}'
+  - '!node_modules/node-addon-api/**' # only needed to compile the database module
+  - '!node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}'
+  - '!node_modules/better-sqlite3-multiple-ciphers/prebuilds/{darwin,linux}*'
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false

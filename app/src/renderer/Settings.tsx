@@ -3,6 +3,7 @@ import type { Preferences, Proposal, RuleEffect, SenderRule, SettingsView } from
 import { ClassifyPanel } from './ClassifyPanel';
 import { GmailPanel } from './GmailPanel';
 import { SyncPanel } from './SyncPanel';
+import { useToast } from './ui';
 
 const EFFECTS: Record<RuleEffect, string> = {
   at_least_high: 'at least High',
@@ -11,21 +12,41 @@ const EFFECTS: Record<RuleEffect, string> = {
 };
 
 export function Settings() {
+  const toast = useToast();
+  // A restore changes what the form and the rule list show, so they are reloaded.
+  const [restored, setRestored] = useState(0);
   return (
-    <>
+    <section className="settings" aria-labelledby="settings-heading">
+      <header>
+        <h2 id="settings-heading">Settings</h2>
+        <p className="quiet">The assistant can only read your mail. It cannot send, delete or change anything.</p>
+      </header>
       <GmailPanel />
-      <p>The assistant can only read your mail. It cannot send, delete or change anything.</p>
       <SyncPanel />
       <ClassifyPanel />
-      <PreferenceForm />
-      <Rules />
-      <section aria-labelledby="delete-heading">
-        <h2 id="delete-heading">Your data</h2>
-        <button type="button" onClick={() => void window.assistant.dataDelete()}>
+      <PreferenceForm key={`form-${String(restored)}`} />
+      <Rules key={`rules-${String(restored)}`} />
+      <section className="card" aria-labelledby="delete-heading">
+        <h3 id="delete-heading">Your data</h3>
+        <button type="button" onClick={() => void window.assistant.backupSave().then((text) => { toast({ text }); })}>
+          Back up rules and settings
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void window.assistant.backupRestore().then((text) => {
+              toast({ text });
+              setRestored(restored + 1);
+            })
+          }
+        >
+          Restore from backup
+        </button>
+        <button type="button" className="danger" onClick={() => void window.assistant.dataDelete()}>
           Delete all data
         </button>
       </section>
-    </>
+    </section>
   );
 }
 
@@ -48,7 +69,7 @@ const NUMBERS: [keyof Preferences, string, number, number][] = [
 
 function PreferenceForm() {
   const [view, setView] = useState<SettingsView>();
-  const [message, setMessage] = useState('');
+  const toast = useToast();
   useEffect(() => {
     void window.assistant.settingsGet().then(setView);
   }, []);
@@ -56,27 +77,27 @@ function PreferenceForm() {
   const { values } = view;
   const set = (key: keyof Preferences, value: string | number | boolean): void => {
     setView({ ...view, values: { ...values, [key]: value } });
-    setMessage('');
   };
   return (
     <form
+      className="card"
       aria-labelledby="alerts-heading"
       onSubmit={(event) => {
         event.preventDefault();
         void window.assistant.settingsSave(values).then((ok) => {
-          setMessage(ok ? 'Saved.' : 'Not saved. Check the values.');
+          toast({ text: ok ? 'Saved.' : 'Not saved. Check the values.' });
         });
       }}
     >
-      <h2 id="alerts-heading">Alerts and storage</h2>
+      <h3 id="alerts-heading">Alerts and storage</h3>
       <p>
         Alerts appear while the app runs, including in the system tray. They show sender and subject, never the message
         body.
       </p>
       {TOGGLES.map(([key, label]) => (
-        <label key={key}>
-          <input type="checkbox" checked={Boolean(values[key])} onChange={(e) => { set(key, e.target.checked); }} />{' '}
+        <label key={key} className="switch">
           {label}
+          <input type="checkbox" checked={Boolean(values[key])} onChange={(e) => { set(key, e.target.checked); }} />
         </label>
       ))}
       {!view.installed && <p>Starting with Windows takes effect only in the installed app.</p>}
@@ -100,8 +121,9 @@ function PreferenceForm() {
           />
         </label>
       ))}
-      <button type="submit">Save</button>
-      <span aria-live="polite"> {message}</span>
+      <button type="submit" className="primary">
+        Save
+      </button>
     </form>
   );
 }
@@ -114,10 +136,10 @@ function Rules() {
   useEffect(load, [load]);
   if (!data) return null;
   return (
-    <section aria-labelledby="rules-heading">
-      <h2 id="rules-heading">Sender rules</h2>
+    <section className="card" aria-labelledby="rules-heading">
+      <h3 id="rules-heading">Sender rules</h3>
       {data.rules.length === 0 && <p>No rules yet. Add one from a message.</p>}
-      <ul>
+      <ul className="rules">
         {data.rules.map((rule) => (
           <li key={rule.id}>
             {rule.sender}: {EFFECTS[rule.effect]}. Added {new Date(rule.createdAt).toLocaleDateString()}, applied to{' '}

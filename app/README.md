@@ -41,3 +41,14 @@ ranks the labelled mail again and the results are shown side by side.
 Closing the window leaves the assistant running in the system tray, so checks and alerts continue. Quit from the tray
 icon to stop it. Alerts are only for Critical and High mail that arrives after alerts first start, and they wait out
 quiet hours. Starting with Windows works only in the installed app.
+
+## Install
+
+`npm run package` builds the installer in `release/`. It is not signed, so Windows SmartScreen warns: choose
+**More info**, then **Run anyway**. The installed app reads the Google client details from
+`%APPDATA%\gmail-office-assistant\oauth.env` (same format as `.env`) and shares its data with the development
+version, so run only one at a time.
+
+## Backup
+
+**Settings > Your data** saves or restores sender rules and settings. Mail is not included; it syncs again from Gmail.

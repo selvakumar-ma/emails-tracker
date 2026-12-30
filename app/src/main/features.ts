@@ -1,14 +1,16 @@
 import { app, dialog } from 'electron';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { channels, type SettingsView } from '../shared/api';
 import { nextMorning } from './alerts/policy';
+import { createBackup, knownTimeZone, MAX_BACKUP_BYTES, preferenceSettings, restoreBackup } from './backup';
 import { setStartAtLogin } from './companion';
 import type { AccountService } from './gmail/account';
 import type { TokenStore } from './gmail/tokens';
 import { actOnItem, itemDetail, listItems } from './items/items';
 import { listRules, proposals, removeRule, resetPreferences, setRule } from './items/preferences';
 import { purgeExpired } from './storage/retention';
-import { readSettings, settingsSchema, writeSettings } from './storage/settings';
+import { readSettings, writeSettings } from './storage/settings';
 import type { Store } from './storage/store';
 
 export type Handle = (channel: string, work: (...input: unknown[]) => unknown) => void;
@@ -33,30 +35,6 @@ const action = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('snooze'), until: z.number().int().positive() }),
 ]);
-/** The only settings the interface may change. */
-const preferences = settingsSchema.pick({
-  alertCritical: true,
-  alertHigh: true,
-  quietStart: true,
-  quietEnd: true,
-  criticalBreaksQuiet: true,
-  timeZone: true,
-  digestTime: true,
-  snippetLength: true,
-  historyDays: true,
-  retentionDays: true,
-  startAtLogin: true,
-});
-
-function knownTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export interface FeatureDeps {
   handle: Handle;
   store: Store;
@@ -97,19 +75,40 @@ export function registerFeatures(deps: FeatureDeps): void {
   handle(channels.settingsGet, (): SettingsView => {
     const current = readSettings(db);
     return {
-      values: preferences.strip().parse(current),
+      values: preferenceSettings.strip().parse(current),
       installed: app.isPackaged,
       alertsFailed: deps.alertsFailed(),
       tomorrow: nextMorning(Date.now(), current),
     };
   });
   handle(channels.settingsSave, (input) => {
-    const parsed = preferences.safeParse(input);
+    const parsed = preferenceSettings.safeParse(input);
     if (!parsed.success || !knownTimeZone(parsed.data.timeZone)) return false;
     writeSettings(db, parsed.data);
     setStartAtLogin(parsed.data.startAtLogin);
     purgeExpired(db);
     return true;
+  });
+
+  const jsonFile = [{ name: 'Backup', extensions: ['json'] }];
+  handle(channels.backupSave, async () => {
+    const { filePath } = await dialog.showSaveDialog({
+      title: 'Save rules and settings (includes sender addresses, not encrypted)',
+      defaultPath: 'assistant-backup.json',
+      filters: jsonFile,
+    });
+    if (!filePath) return '';
+    writeFileSync(filePath, createBackup(db));
+    return 'Saved.';
+  });
+  handle(channels.backupRestore, async () => {
+    const [file] = (await dialog.showOpenDialog({ properties: ['openFile'], filters: jsonFile })).filePaths;
+    if (!file) return '';
+    const rules = statSync(file).size > MAX_BACKUP_BYTES ? undefined : restoreBackup(db, readFileSync(file, 'utf8'));
+    if (rules === undefined) return 'That file is not a valid backup. Nothing was changed.';
+    setStartAtLogin(readSettings(db).startAtLogin);
+    purgeExpired(db);
+    return `Restored settings and ${String(rules)} sender rules.`;
   });
 
   handle(channels.dataDelete, async () => {

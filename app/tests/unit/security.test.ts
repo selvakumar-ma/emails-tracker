@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences } from '../../src/main/security';
+import { isAllowedExternalUrl, isTrustedSender, secureWebPreferences, hasDebugSwitch } from '../../src/main/security';
 import { contentSecurityPolicy } from '../../src/shared/csp';
 
 describe('window settings', () => {
@@ -55,5 +55,27 @@ describe('content security policy', () => {
     expect(policy).not.toContain('unsafe');
     expect(policy).toContain("connect-src 'none'");
     expect(policy).toContain("default-src 'none'");
+  });
+});
+
+describe('debug switches', () => {
+  const none = (): boolean => false;
+
+  it('are recognised with every prefix Windows accepts', () => {
+    for (const arg of [
+      '--remote-debugging-port=9222',
+      '-remote-debugging-port=9222',
+      '/remote-debugging-port=9222',
+      ' --Remote-Debugging-Pipe',
+      '--inspect-brk',
+      '/inspect',
+    ]) {
+      expect(hasDebugSwitch(['app.exe', arg], none), arg).toBe(true);
+    }
+    expect(hasDebugSwitch(['app.exe', '--hidden', 'C:/inspect/file'], none)).toBe(false);
+  });
+
+  it('are recognised when only Chromium saw them', () => {
+    expect(hasDebugSwitch(['app.exe'], (name) => name === 'remote-debugging-port')).toBe(true);
   });
 });

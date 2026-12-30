@@ -12,6 +12,15 @@ export function secureWebPreferences(preload: string, isPackaged: boolean): WebP
   };
 }
 
+/** These switches let another program read or drive the running app, so the installed app refuses them. */
+export function hasDebugSwitch(args: string[], hasSwitch: (name: string) => boolean): boolean {
+  // Windows Chromium takes "--", "-" or "/" before a switch name, and trims spaces around the argument.
+  return (
+    args.some((arg) => /^(--?|\/)(remote-debugging|inspect)/i.test(arg.trim())) ||
+    ['remote-debugging-port', 'remote-debugging-pipe'].some(hasSwitch)
+  );
+}
+
 /** Only Gmail over HTTPS may be handed to the system browser. */
 export function isAllowedExternalUrl(value: string): boolean {
   try {

@@ -63,12 +63,12 @@ export function GmailPanel() {
   const connected = status.state !== 'not_configured' && status.state !== 'disconnected';
 
   return (
-    <section aria-labelledby="gmail-heading">
-      <h2 id="gmail-heading">Gmail</h2>
-      <p>{describe(status)}</p>
+    <section className="card" aria-labelledby="gmail-heading">
+      <h3 id="gmail-heading">Gmail</h3>
+      <p className={status.state === 'connected' ? 'dot good' : 'dot bad'}>{describe(status)}</p>
       {status.lastCheckedAt !== undefined && <p>Access last checked {new Date(status.lastCheckedAt).toLocaleString()}.</p>}
       {connectable && (
-        <button type="button" disabled={working} onClick={() => { run(window.assistant.gmailConnect); }}>
+        <button type="button" className="primary" disabled={working} onClick={() => { run(window.assistant.gmailConnect); }}>
           {connected ? 'Reconnect' : 'Connect Gmail'}
         </button>
       )}{' '}
