@@ -1,0 +1,16 @@
+# Render blueprint for the demo backend. The whole repository is checked out, because backend/ uses core/ and shared/.
+services:
+  - type: web
+    name: assistant-demo-api
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm ci --ignore-scripts --include=dev && npm run build
+    startCommand: node backend/dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 26.15.1
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false

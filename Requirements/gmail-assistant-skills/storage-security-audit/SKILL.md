@@ -7,7 +7,7 @@ description: Store the assistant's data in an encrypted local SQLite database, p
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - SQLite encrypted with `better-sqlite3-multiple-ciphers`. The database key and the Gmail token are protected with Electron `safeStorage`.
 - Numbered migrations. The audit table refuses updates. Logs hold IDs and codes only, in a file rotated at 1 MB.

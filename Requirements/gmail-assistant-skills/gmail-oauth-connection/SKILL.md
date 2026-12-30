@@ -7,14 +7,14 @@ description: Connect, check, and disconnect one personal Gmail account through G
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Scope is `gmail.readonly` only. Sign-in uses the system browser, PKCE (S256), `state` and a `127.0.0.1` port that closes after use. `prompt=consent` is sent on every connect.
-- The client ID and secret come from `oauth.env` in the app's data folder, or from `app/.env` in development.
+- The client ID and secret come from `oauth.env` in the app's data folder, or from `desktop/.env` in development.
 - The user confirms the address before it is saved. A second account is refused until the first is disconnected.
 - Access is checked at start and every hour, with three tries. `invalid_grant` gives `needs_reauth`.
 - Disconnect revokes the token, and retries later if offline. There is no `users.stop`, because no watch is used.
-- Code: `app/src/main/gmail/`.
+- Code: `desktop/src/main/gmail/`.
 
 Not built: showing the scope difference after `scope_mismatch`.
 

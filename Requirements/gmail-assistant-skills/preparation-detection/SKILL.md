@@ -7,7 +7,7 @@ description: Find emails that ask the user to produce a document, report, spread
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Detection is part of the classification call. The excerpt is checked against the subject and body while the body is in memory, and dropped if it is not there.
 - The next step is chosen by code from the fixed list, not by the model.

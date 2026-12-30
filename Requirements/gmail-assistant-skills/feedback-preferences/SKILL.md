@@ -7,14 +7,14 @@ description: Capture the user's corrections to email classifications ("more impo
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Corrections: useful, wrong, more important, less important, sender is usually important, sender is usually unimportant, sender is always critical, not a task.
 - More or less important moves that message one level. A sender rule also changes the open message.
 - Rules are per sender. Three matching more or less important corrections within 30 days suggest a rule, applied only if the user accepts.
 - Settings lists each rule with its effect, date and message count, with Remove. "Reset rules and corrections" asks first and keeps accuracy labels.
 - Rules and settings can be backed up and restored as a file.
-- Code: `app/src/main/items/`.
+- Code: `core/items/`.
 
 Not built: `not_actionable`, typed notes, subject-pattern rules, a "rule changed" note on past results and the weekly share of wrong rankings.
 

@@ -7,7 +7,7 @@ description: Build and maintain the assistant's user interface — the overview 
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Screens: **Today**, **Mail**, **Preparation** and **Settings**, in a sidebar with urgent and preparation counts and always-visible Gmail status.
 - Today has a priority bar showing open mail by level; clicking a level opens Mail filtered to it.
@@ -17,7 +17,7 @@ This section describes the app in `app/`. Where it differs from the text below, 
 - Light and dark themes follow Windows. Fonts are the system's Bahnschrift and Segoe UI. No UI library and no remote assets.
 - Level colours always carry a text label. Layout works down to 360 px. Email text is rendered as text only.
 - The tray app keeps running when the window is closed; start at sign-in is a setting.
-- Code: `app/src/renderer/`.
+- Code: `frontend/src/`.
 
 Not built: a phone browser version, priority thresholds, workday settings and watch expiry (no watch is used).
 

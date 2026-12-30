@@ -7,7 +7,7 @@ description: Classify each new personal email into Critical, High, Normal, Low, 
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Ollama on `127.0.0.1` only; cloud and embedding models are never offered. Until the user picks a model, `granite4.2:3b` is used if installed, otherwise the first one listed.
 - Body text is limited to 3,000 characters after quotes and signatures are removed. Context is 4,096 tokens.
@@ -18,7 +18,7 @@ This section describes the app in `app/`. Where it differs from the text below, 
 - **Failures:** a message that fails is set aside for 5 minutes, then 30 minutes, then 2 hours, so that older mail is still ranked. A run stops after three failures. This is forgotten on restart or when the model changes.
 - On an Ollama server error (500 or above) the model is unloaded, because a crashed model keeps failing while loaded. The log records the error type, never email text.
 - The accuracy check is under Settings, Ranking. Label about 100 messages; results show per model.
-- Code: `app/src/main/classify/`.
+- Code: `desktop/src/main/classify/`.
 
 Not built: matching corrections by similar subject, and a cloud provider. Accuracy on labelled mail has not been measured yet.
 

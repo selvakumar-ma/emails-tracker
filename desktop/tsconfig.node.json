@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"],
+    "paths": { "zod": ["./node_modules/zod"], "better-sqlite3-multiple-ciphers": ["./node_modules/better-sqlite3-multiple-ciphers"] }
+  },
+  "include": ["src", "../shared", "../core", "tests", "*.config.ts", "*.config.mts"]
+}

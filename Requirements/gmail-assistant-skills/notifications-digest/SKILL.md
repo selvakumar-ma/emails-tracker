@@ -7,14 +7,14 @@ description: Decide when and how the personal email assistant sends desktop aler
 
 ## As built (30 December 2026)
 
-This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+This section describes the app in `desktop/`, `frontend/` and `core/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
 
 - Only Critical and High alert, each with its own switch. Quiet hours are 22:00 to 07:00 **every day** (no workday setting); Critical breaks them only if enabled.
 - Alerts show level, sender and subject. Snippet length is 0 by default.
 - More than three alerts within five minutes become one grouped alert. A failed alert is tried at most three times. Mail older than 24 hours, or present before alerts first started, is not announced.
 - Clicking an alert opens the message in the app, beside the mail list.
 - The daily digest is one Windows notification with Critical, High and To check counts, from 08:00 and outside quiet hours. The Today screen is the in-app summary.
-- Code: `app/src/main/alerts/`.
+- Code: `desktop/src/main/alerts/`.
 
 Not built: a separate digest screen with the sections listed below, and "Open in Gmail" on the notification itself.
 

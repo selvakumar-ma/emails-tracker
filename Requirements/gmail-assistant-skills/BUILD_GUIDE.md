@@ -4,6 +4,24 @@ One document for building the app. It combines the eight module skills, the tech
 
 **Order of authority** when two parts disagree: section 2, then section 1, then the modules and tech stack. Each module's source file now starts with an **As built** section; where that differs from section 7, it describes the app.
 
+## Web demo (added 30 December 2026)
+
+A hosted demo for showing the app to clients, asked for by the owner. It is separate from the desktop app, which is still the only version that reads real mail.
+
+| Folder | Contents |
+|---|---|
+| `desktop/` | The Electron app (was `app/`) |
+| `frontend/` | The screens, used by the desktop app and hosted on Vercel |
+| `backend/` | Demo web API, hosted on Render |
+| `core/` | Database, items, rules and settings logic used by `desktop/` and `backend/` |
+| `shared/` | The contract between screens and backends |
+
+Rules for the demo:
+- **Sample mail only.** The hosted backend never connects to Gmail or a model. Real mail on a server needs a new design and review.
+- One shared password (`DEMO_PASSWORD`), sessions of 8 hours, one allowed web origin.
+- Security validation now also covers `backend/`: checks 3, 7, 8, 9 and 10 apply to its public API. Its CORS rule allows exactly `ALLOWED_ORIGIN`.
+- Deployment steps are in [DEPLOYMENT.md](../../DEPLOYMENT.md).
+
 ## Contents
 1. Scope and decisions
 2. Approved design
@@ -36,7 +54,7 @@ Phase 1 is complete. [DESIGN.md](DESIGN.md) was approved on 29 December 2026 and
 - No database key export.
 - Excerpts are checked while the body is in memory; sender history replaces contacts; the model output adds `security_related`; rule order is in DESIGN.md section 6.
 
-**Phases 2 to 7 are complete** (app in `app/`, Node 26.15.1, Electron 45.8.3, pinned packages, encrypted storage). Delete-all is under Settings. Ranking uses Ollama, default model granite4.2:3b. Phase 8: installer and backup are built, the interface was redesigned, and the security findings in `security-reports/` are fixed. **Still to do:** accept or change the listed risks, and measure ranking accuracy on labelled mail.
+**Phases 2 to 7 are complete** (app in `desktop/`, `frontend/`, `core/` and `shared/`, Node 26.15.1, Electron 45.8.3, pinned packages, encrypted storage). Delete-all is under Settings. Ranking uses Ollama, default model granite4.2:3b. Phase 8: installer and backup are built, the interface was redesigned, and the security findings in `security-reports/` are fixed. **Still to do:** accept or change the listed risks, and measure ranking accuracy on labelled mail.
 
 ## 3. Build phases
 
