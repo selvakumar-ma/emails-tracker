@@ -5,6 +5,19 @@ description: Store the assistant's data in an encrypted local SQLite database, p
 
 # Storage, security, and audit
 
+## As built (30 December 2026)
+
+This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+
+- SQLite encrypted with `better-sqlite3-multiple-ciphers`. The database key and the Gmail token are protected with Electron `safeStorage`.
+- Numbered migrations. The audit table refuses updates. Logs hold IDs and codes only, in a file rotated at 1 MB.
+- Retention: mail data 90 days (setting: 1 to 365), audit 1 year, rules and feedback until removed.
+- **Backup is rules and settings only**, as an unencrypted JSON file (DESIGN.md D9). There is no database or key export. A restore is applied only if the whole file is valid, and its retention period applies at once.
+- The interface is served from the app's own `app://` address. It is sandboxed with a strict CSP, and every IPC call checks the sender and validates input.
+- The installed app has DevTools off, hardened Electron fuses, and refuses remote-debugging and inspect switches written with `--`, `-` or `/`.
+- Delete all data revokes the token, removes the database, key and tokens, and records it in the log.
+- Security validations are in `security-reports/`.
+
 ## Purpose
 Keep one person's mail-derived data on their own computer, encrypted at rest, minimal in content, and fully deletable. Record enough to explain every decision, but not enough to reconstruct email text.
 

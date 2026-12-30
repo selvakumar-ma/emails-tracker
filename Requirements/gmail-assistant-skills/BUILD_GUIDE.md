@@ -2,7 +2,7 @@
 
 One document for building the app. It combines the eight module skills, the tech stack, the security rules and the delivery phases. Created 29 December 2026.
 
-**Order of authority** when two parts disagree: section 2, then section 1, then the modules and tech stack. The source files are unchanged.
+**Order of authority** when two parts disagree: section 2, then section 1, then the modules and tech stack. Each module's source file now starts with an **As built** section; where that differs from section 7, it describes the app.
 
 ## Contents
 1. Scope and decisions
@@ -36,7 +36,7 @@ Phase 1 is complete. [DESIGN.md](DESIGN.md) was approved on 29 December 2026 and
 - No database key export.
 - Excerpts are checked while the body is in memory; sender history replaces contacts; the model output adds `security_related`; rule order is in DESIGN.md section 6.
 
-**Phases 2 to 5 and 7 are complete** (app in `app/`, Node 26.15.1, pinned packages, encrypted storage). Delete-all is under Settings. Phase 6 (local ranking with Ollama, default model granite4.2:3b) is built and committed. Phase 8: installer and backup are built; the first security validation is in `security-reports/`. **Still to do:** fix or accept its findings, and measure ranking accuracy on labelled mail.
+**Phases 2 to 7 are complete** (app in `app/`, Node 26.15.1, Electron 45.8.3, pinned packages, encrypted storage). Delete-all is under Settings. Ranking uses Ollama, default model granite4.2:3b. Phase 8: installer and backup are built, the interface was redesigned, and the security findings in `security-reports/` are fixed. **Still to do:** accept or change the listed risks, and measure ranking accuracy on labelled mail.
 
 ## 3. Build phases
 

@@ -6,7 +6,7 @@ import { GmailApiError, type GmailClient } from '../sync/gmailApi';
 import { classifyBulk, classifyMessage } from './classify';
 import { readContent } from './content';
 import { LABEL_TYPE } from './evaluation';
-import type { LocalModel, ModelProvider } from './ollama';
+import { DEFAULT_MODEL, OllamaError, type LocalModel, type ModelProvider } from './ollama';
 import { PROMPT_VERSION } from './prompt';
 import { bulkCategory } from './rules';
 
@@ -30,6 +30,10 @@ interface Pending {
   email: string;
 }
 
+const MINUTE = 60_000;
+/** How long a message waits after its first, second and later failures. */
+const RETRY_AFTER = [5 * MINUTE, 30 * MINUTE, 120 * MINUTE];
+
 export function createClassifyService(deps: ClassifyDeps) {
   const { db, log, provider } = deps;
   let running: Promise<void> | undefined;
@@ -37,10 +41,12 @@ export function createClassifyService(deps: ClassifyDeps) {
   let problem: ClassifyProblem | undefined;
   let models: LocalModel[] = [];
   let exposed = false;
+  /** Messages that failed, set aside so that older mail is still ranked. Forgotten on restart. */
+  const failed = new Map<number, { times: number; until: number }>();
 
   const chosen = (): LocalModel | undefined => {
     const wanted = readSettings(db).model;
-    return models.find((m) => m.name === wanted) ?? models[0];
+    return models.find((m) => m.name === wanted) ?? models.find((m) => m.name === DEFAULT_MODEL) ?? models[0];
   };
 
   /** Mail never classified, plus labelled mail that the chosen model has not yet ranked. */
@@ -65,7 +71,8 @@ export function createClassifyService(deps: ClassifyDeps) {
 
   async function drain(): Promise<void> {
     if (!(await refreshModels())) return;
-    const skipped = new Set<number>();
+    const skipped = new Set([...failed].filter(([, f]) => f.until > Date.now()).map(([id]) => id));
+    let failures = 0;
     let done = 0;
     while (!stopped) {
       const model = chosen();
@@ -108,6 +115,7 @@ export function createClassifyService(deps: ClassifyDeps) {
           readSettings(db).timeZone,
           stillWanted,
         );
+        failed.delete(next.id);
         done++;
       } catch (error) {
         if (error instanceof GmailApiError && error.code === 'not_found') {
@@ -120,14 +128,21 @@ export function createClassifyService(deps: ClassifyDeps) {
           break;
         }
         // One bad message must not block the rest.
-        log('warn', 'classify_failed', { code: 'model', messageId: next.gmailMessageId });
+        const reason =
+          error instanceof OllamaError ? `http_${String(error.status)}` : error instanceof Error ? error.name : 'unknown';
+        log('warn', 'classify_failed', { code: `model:${reason}`, messageId: next.gmailMessageId });
+        const times = (failed.get(next.id)?.times ?? 0) + 1;
+        const wait = RETRY_AFTER[Math.min(times, RETRY_AFTER.length) - 1] ?? MINUTE;
+        failed.set(next.id, { times, until: Date.now() + wait });
         skipped.add(next.id);
-        if (skipped.size >= 3) {
+        if (++failures >= 3) {
           problem = 'model_failed';
           break;
         }
       }
     }
+    // Keep the warning up while several messages are set aside and nothing else gets through.
+    if (done === 0 && [...failed.values()].filter((f) => f.until > Date.now()).length >= 3) problem ??= 'model_failed';
     if (done > 0) log('info', 'classified', { count: done });
   }
 
@@ -151,6 +166,7 @@ export function createClassifyService(deps: ClassifyDeps) {
     setModel(name: string): void {
       if (!models.some((m) => m.name === name)) return;
       writeSettings(db, { model: name });
+      failed.clear(); // another model may manage what this one could not
     },
     status(): ClassifyStatus {
       const model = chosen();

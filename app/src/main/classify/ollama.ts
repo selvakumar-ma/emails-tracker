@@ -14,6 +14,15 @@ export interface LocalModel {
   version: string;
 }
 
+export const DEFAULT_MODEL = 'granite4.2:3b';
+
+/** Ollama answered with an error. Only the status is kept, so that no email text can reach the log. */
+export class OllamaError extends Error {
+  constructor(readonly status: number) {
+    super(`Ollama ${String(status)}`);
+  }
+}
+
 export interface ModelProvider {
   list: () => Promise<LocalModel[]>;
   /** Returns the model's raw text. The caller validates it. */
@@ -35,7 +44,7 @@ export function createOllama(request: typeof fetch = fetch): ModelProvider {
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) throw new Error(`Ollama ${String(response.status)}`);
+    if (!response.ok) throw new OllamaError(response.status);
     return response.json();
   }
 
@@ -48,7 +57,7 @@ export function createOllama(request: typeof fetch = fetch): ModelProvider {
     },
     async generate(model, system, user) {
       if (!isLocalModel(model)) throw new Error('Model is not local');
-      const reply = await call('/api/chat', 600_000, {
+      const chatRequest = {
         model,
         stream: false,
         think: false,
@@ -59,8 +68,16 @@ export function createOllama(request: typeof fetch = fetch): ModelProvider {
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-      });
-      return chat.parse(reply).message.content;
+      };
+      try {
+        return chat.parse(await call('/api/chat', 600_000, chatRequest)).message.content;
+      } catch (error) {
+        // A crashed model stays loaded and fails every later request, so it is unloaded.
+        if (error instanceof OllamaError && error.status >= 500) {
+          await call('/api/generate', 30_000, { model, keep_alive: 0 }).catch(() => undefined);
+        }
+        throw error;
+      }
     },
   };
 }

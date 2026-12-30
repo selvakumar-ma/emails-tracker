@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { htmlToText, readContent, trimBody } from '../../src/main/classify/content';
 import { evaluate, saveLabel } from '../../src/main/classify/evaluation';
-import { createOllama, isLocalModel, type ModelProvider } from '../../src/main/classify/ollama';
+import { createOllama, isLocalModel, OllamaError, type ModelProvider } from '../../src/main/classify/ollama';
 import { appearsIn, bulkCategory, decideLevel, validDate } from '../../src/main/classify/rules';
 import type { ModelOutput } from '../../src/main/classify/schema';
 import { createClassifyService } from '../../src/main/classify/service';
 import { listItems } from '../../src/main/items/items';
 import type { KeyProtector } from '../../src/main/storage/keys';
+import type { Logger } from '../../src/main/storage/logger';
 import { openStore, type Store } from '../../src/main/storage/store';
 import { GmailApiError, type FullMessage, type GmailClient } from '../../src/main/sync/gmailApi';
 
@@ -67,13 +68,15 @@ const answer = (changes: Partial<ModelOutput> = {}): ModelOutput => ({
   ...changes,
 });
 
-function setup(reply: string = JSON.stringify(answer()), body = BODY) {
+function setup(
+  reply: string = JSON.stringify(answer()),
+  body = BODY,
+  log: Logger = () => undefined,
+  names = ['small', 'other'],
+) {
   const generate = vi.fn<ModelProvider['generate']>().mockResolvedValue(reply);
   const provider: ModelProvider = {
-    list: vi.fn().mockResolvedValue([
-      { name: 'small', version: 'small:1' },
-      { name: 'other', version: 'other:2' },
-    ]),
+    list: vi.fn().mockResolvedValue(names.map((name, i) => ({ name, version: `${name}:${String(i + 1)}` }))),
     generate,
   };
   const client = {
@@ -82,7 +85,7 @@ function setup(reply: string = JSON.stringify(answer()), body = BODY) {
   } as unknown as GmailClient;
   const service = createClassifyService({
     db: store.db,
-    log: () => undefined,
+    log,
     provider,
     client: () => Promise.resolve(client),
     isExposed: () => Promise.resolve(false),
@@ -233,6 +236,33 @@ describe('ranking', () => {
   });
 });
 
+describe('failing messages', () => {
+  it('are set aside so that older mail is ranked, then tried again later', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const logged: unknown[] = [];
+    const { service, generate } = setup(undefined, BODY, (...entry) => logged.push(entry));
+    ['new1', 'new2', 'new3'].forEach((id, i) => {
+      addMail(id, 5_000 - i);
+    });
+    addMail('old', 1);
+    generate.mockRejectedValue(new OllamaError(500));
+    await service.run();
+    expect(generate).toHaveBeenCalledTimes(3);
+    expect(service.status().problem).toBe('model_failed');
+    expect(logged[0]).toEqual(['warn', 'classify_failed', { code: 'model:http_500', messageId: 'new1' }]);
+
+    generate.mockResolvedValue(JSON.stringify(answer()));
+    await service.run();
+    expect(generate).toHaveBeenCalledTimes(4);
+    expect(service.status().waiting).toBe(3);
+
+    clock.mockReturnValue(1_000_000 + 5 * 60_000 + 1);
+    await service.run();
+    expect(service.status().waiting).toBe(0);
+    clock.mockRestore();
+  });
+});
+
 describe('evaluation', () => {
   it('ranks labelled mail again with another model and compares both', async () => {
     addMail('a');
@@ -261,6 +291,31 @@ describe('Ollama', () => {
     expect(request.mock.calls[0]?.[0]).toBe('http://127.0.0.1:11434/api/chat');
     await expect(createOllama(request).generate('x-cloud', 's', 'u')).rejects.toThrow();
     expect(request).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a crashed model', () => {
+  it('is unloaded after a server error, but not after other errors', async () => {
+    const request = vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(new Response(null, { status: 500 })));
+    await expect(createOllama(request).generate('qwen:4b', 's', 'u')).rejects.toThrow(OllamaError);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      'http://127.0.0.1:11434/api/chat',
+      'http://127.0.0.1:11434/api/generate',
+    ]);
+    expect(request.mock.calls[1]?.[1]?.body).toBe('{"model":"qwen:4b","keep_alive":0}');
+
+    request.mockClear();
+    request.mockImplementation(() => Promise.resolve(new Response(null, { status: 404 })));
+    await expect(createOllama(request).generate('qwen:4b', 's', 'u')).rejects.toThrow(OllamaError);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('default model', () => {
+  it('is preferred over the first one Ollama lists', async () => {
+    const { service } = setup(undefined, BODY, undefined, ['other', 'granite4.2:3b']);
+    await service.run();
+    expect(service.status().model).toBe('granite4.2:3b');
   });
 });
 

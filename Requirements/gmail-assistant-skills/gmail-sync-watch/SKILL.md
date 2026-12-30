@@ -1,9 +1,21 @@
 ---
 name: gmail-sync-watch
-description: Detect new and changed Gmail messages for one connected mailbox using users.watch with Google Cloud Pub/Sub, plus history.list reconciliation so nothing is missed. Use this whenever the user asks why new mail is late or missing, when the Gmail watch needs renewal, when handling Pub/Sub notifications, when a history ID is expired (HTTP 404), or when designing how a laptop that sleeps catches up on mail.
+description: Detect new and changed Gmail messages for one connected mailbox by checking history.list every 60 seconds, with a full scan when the history ID has expired (HTTP 404). Use this whenever the user asks why new mail is late or missing, or how a laptop that sleeps catches up on mail.
 ---
 
 # Gmail sync and watch
+
+## As built (30 December 2026)
+
+This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+
+- **No `users.watch` and no Pub/Sub** (DESIGN.md D1). Ignore the watch, renewal and Pub/Sub setup text below.
+- The app calls `history.list` every 60 seconds, and at once on wake from sleep.
+- First scan covers 7 days (setting: 0 to 30). An expired `historyId` (404) leads to a full scan back to the last successful sync, within the retention period.
+- The checkpoint moves only after all changes are stored. Deleted mail is removed locally; spam, trash, drafts and chats are not kept.
+- Calls are paced to 5,000 quota units a minute, with up to five tries. After a failed sync the wait doubles, up to 15 minutes.
+- Under 1 GB of free disk the app shows a warning. It does not pause sync.
+- Code: `app/src/main/sync/`.
 
 ## Purpose
 Keep the local message store in step with the mailbox within about a minute when the laptop is awake, and recover fully after sleep, offline periods, or Google outages — without duplicate alerts.

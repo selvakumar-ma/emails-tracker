@@ -5,6 +5,22 @@ description: Build and maintain the assistant's user interface — the overview 
 
 # Review UI and companion
 
+## As built (30 December 2026)
+
+This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+
+- Screens: **Today**, **Mail**, **Preparation** and **Settings**, in a sidebar with urgent and preparation counts and always-visible Gmail status.
+- Today has a priority bar showing open mail by level; clicking a level opens Mail filtered to it.
+- A message opens in a reading pane beside the list on wide windows, and replaces the list on narrow ones.
+- Rows have quick actions: mark handled (with Undo) and snooze 1 hour. Mail has search, level chips, date and deliverable filters, and grouping by day.
+- Keys: `j` and `k` next and previous, `/` search, `Esc` close, `+` and `-` importance, `h` handled, `s` snooze.
+- Light and dark themes follow Windows. Fonts are the system's Bahnschrift and Segoe UI. No UI library and no remote assets.
+- Level colours always carry a text label. Layout works down to 360 px. Email text is rendered as text only.
+- The tray app keeps running when the window is closed; start at sign-in is a setting.
+- Code: `app/src/renderer/`.
+
+Not built: a phone browser version, priority thresholds, workday settings and watch expiry (no watch is used).
+
 ## Purpose
 Let the user understand, act on, and correct the assistant's decisions in a few seconds, on a laptop and on a phone browser.
 

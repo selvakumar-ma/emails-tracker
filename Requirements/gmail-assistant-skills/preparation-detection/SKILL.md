@@ -5,6 +5,17 @@ description: Find emails that ask the user to produce a document, report, spread
 
 # Preparation detection
 
+## As built (30 December 2026)
+
+This section describes the app in `app/`. Where it differs from the text below, this section is correct; the rest is kept as the original requirement.
+
+- Detection is part of the classification call. The excerpt is checked against the subject and body while the body is in memory, and dropped if it is not there.
+- The next step is chosen by code from the fixed list, not by the model.
+- "Not a task" removes the item and blocks the same deliverable type from the same sender.
+- The Preparation screen groups items into Overdue, Next 7 days, Later and No deadline stated, soonest first. Handled items are hidden.
+
+Not built: a separate confidence for the deliverable type.
+
 ## Purpose
 Surface emails that imply work the user must prepare, so they start early. The MVP only detects and explains. It never creates, edits, or sends a deliverable.
 

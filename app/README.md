@@ -30,7 +30,8 @@ Ranking needs [Ollama](https://ollama.com) running on this PC and at least one s
 ollama pull <model name>
 ```
 
-Pick the model under **Ranking** in the app. Email text is sent only to Ollama on `127.0.0.1`. Leave Ollama's
+Pick the model under **Ranking** in the app; until you do, `granite4.2:3b` is used if it is installed.
+A message that fails is set aside for 5 minutes, then 30 minutes, then 2 hours, so that other mail is still ranked. Email text is sent only to Ollama on `127.0.0.1`. Leave Ollama's
 network access turned off; it has no password.
 
 To measure accuracy, open **Check the model's accuracy**, label about 100 messages, then switch models. Each model
